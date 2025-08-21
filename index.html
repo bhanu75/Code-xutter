@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code File Splitter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a1a;
+            color: #ffffff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #00ff88;
+            font-size: 2rem;
+        }
+
+        .input-section {
+            margin-bottom: 30px;
+        }
+
+        .input-label {
+            display: block;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+            color: #cccccc;
+        }
+
+        .input-textarea {
+            width: 100%;
+            min-height: 300px;
+            background: #2d2d2d;
+            border: 2px solid #444;
+            border-radius: 8px;
+            padding: 15px;
+            color: #ffffff;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            resize: vertical;
+        }
+
+        .input-textarea:focus {
+            outline: none;
+            border-color: #00ff88;
+        }
+
+        .button {
+            background: #00ff88;
+            color: #000;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .button:hover {
+            background: #00cc6a;
+            transform: translateY(-2px);
+        }
+
+        .split-button {
+            margin-top: 15px;
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .output-section {
+            margin-top: 40px;
+        }
+
+        .file-container {
+            margin-bottom: 30px;
+            background: #2d2d2d;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid #444;
+        }
+
+        .file-header {
+            background: #333;
+            padding: 15px;
+            border-bottom: 1px solid #444;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .file-name {
+            color: #00ff88;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        .copy-button {
+            background: #555;
+            color: #fff;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .copy-button:hover {
+            background: #666;
+        }
+
+        .copy-button.copied {
+            background: #00ff88;
+            color: #000;
+        }
+
+        .file-content {
+            padding: 0;
+            margin: 0;
+        }
+
+        .code-block {
+            background: #1e1e1e;
+            padding: 20px;
+            margin: 0;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #f8f8f2;
+            white-space: pre-wrap;
+            overflow-x: auto;
+            border: none;
+        }
+
+        .no-files {
+            text-align: center;
+            color: #888;
+            font-style: italic;
+            margin-top: 40px;
+            font-size: 1.1rem;
+        }
+
+        .stats {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #00ff88;
+            font-weight: bold;
+        }
+
+        .clear-button {
+            background: #ff4757;
+            margin-left: 10px;
+        }
+
+        .clear-button:hover {
+            background: #ff3838;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Code File Splitter</h1>
+        
+        <div class="input-section">
+            <label class="input-label">Paste your combined code here:</label>
+            <textarea 
+                class="input-textarea" 
+                id="codeInput" 
+                placeholder="Paste your code here...
+
+Example:
+### src/utils/helper.js
+function helper() {
+  return 'helper';
+}
+
+### src/components/App.js  
+import { helper } from '../utils/helper.js';
+function App() {
+  return helper();
+}"></textarea>
+            
+            <button class="button split-button" onclick="splitFiles()">Split Files</button>
+            <button class="button clear-button" onclick="clearAll()">Clear All</button>
+        </div>
+
+        <div class="output-section">
+            <div id="stats" class="stats" style="display: none;"></div>
+            <div id="output"></div>
+            <div id="noFiles" class="no-files">No files to display. Paste your code above and click "Split Files".</div>
+        </div>
+    </div>
+
+    <script>
+        function splitFiles() {
+            const input = document.getElementById('codeInput').value.trim();
+            const output = document.getElementById('output');
+            const stats = document.getElementById('stats');
+            const noFiles = document.getElementById('noFiles');
+            
+            if (!input) {
+                alert('Please paste some code first!');
+                return;
+            }
+
+            // Clear previous output
+            output.innerHTML = '';
+            
+            // Split by different file markers
+            const files = [];
+            const lines = input.split('\n');
+            let currentFile = null;
+            let currentContent = [];
+            
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                
+                // Check for file markers: ###, //, <!-- -->
+                const fileMarkers = [
+                    /^###\s*(.+)$/,  // ### filename
+                    /^\/\/\s*(.+\.(js|css|html|json|md|py|php|java|cpp|c|h))$/i,  // // filename.ext
+                    /^<!--\s*(.+\.(html|xml))\s*-->$/i  // <!-- filename.html -->
+                ];
+                
+                let isNewFile = false;
+                let fileName = '';
+                
+                for (const marker of fileMarkers) {
+                    const match = line.match(marker);
+                    if (match) {
+                        fileName = match[1].trim();
+                        isNewFile = true;
+                        break;
+                    }
+                }
+                
+                if (isNewFile) {
+                    // Save previous file
+                    if (currentFile && currentContent.length > 0) {
+                        files.push({
+                            name: currentFile,
+                            content: currentContent.join('\n')
+                        });
+                    }
+                    
+                    // Start new file
+                    currentFile = fileName;
+                    currentContent = [];
+                } else if (currentFile) {
+                    // Add line to current file
+                    currentContent.push(line);
+                }
+            }
+            
+            // Add last file
+            if (currentFile && currentContent.length > 0) {
+                files.push({
+                    name: currentFile,
+                    content: currentContent.join('\n')
+                });
+            }
+            
+            // If no files found, try to detect by content
+            if (files.length === 0) {
+                // Simple fallback - treat entire input as one file
+                files.push({
+                    name: 'combined-code.txt',
+                    content: input
+                });
+            }
+            
+            // Display results
+            if (files.length > 0) {
+                noFiles.style.display = 'none';
+                stats.style.display = 'block';
+                stats.textContent = `Found ${files.length} file(s)`;
+                
+                files.forEach((file, index) => {
+                    const fileContainer = document.createElement('div');
+                    fileContainer.className = 'file-container';
+                    
+                    const extension = file.name.split('.').pop().toLowerCase();
+                    const language = getLanguage(extension);
+                    
+                    fileContainer.innerHTML = `
+                        <div class="file-header">
+                            <div class="file-name">${file.name}</div>
+                            <button class="copy-button" onclick="copyCode(${index})">Copy</button>
+                        </div>
+                        <div class="file-content">
+                            <pre class="code-block" id="code-${index}">${escapeHtml(file.content)}</pre>
+                        </div>
+                    `;
+                    
+                    output.appendChild(fileContainer);
+                });
+            } else {
+                noFiles.style.display = 'block';
+                stats.style.display = 'none';
+            }
+        }
+        
+        function getLanguage(extension) {
+            const languages = {
+                'js': 'javascript',
+                'html': 'html',
+                'css': 'css',
+                'json': 'json',
+                'py': 'python',
+                'php': 'php',
+                'java': 'java',
+                'cpp': 'cpp',
+                'c': 'c',
+                'h': 'c'
+            };
+            return languages[extension] || 'text';
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        function copyCode(index) {
+            const codeBlock = document.getElementById(`code-${index}`);
+            const button = event.target;
+            
+            // Create temporary textarea
+            const textarea = document.createElement('textarea');
+            textarea.value = codeBlock.textContent;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            
+            // Visual feedback
+            const originalText = button.textContent;
+            button.textContent = 'Copied!';
+            button.classList.add('copied');
+            
+            setTimeout(() => {
+                button.textContent = originalText;
+                button.classList.remove('copied');
+            }, 2000);
+        }
+        
+        function clearAll() {
+            document.getElementById('codeInput').value = '';
+            document.getElementById('output').innerHTML = '';
+            document.getElementById('stats').style.display = 'none';
+            document.getElementById('noFiles').style.display = 'block';
+        }
+        
+        // Auto-resize textarea
+        const textarea = document.getElementById('codeInput');
+        textarea.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+    </script>
+</body>
+</html>
